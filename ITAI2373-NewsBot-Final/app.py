@@ -1,11 +1,11 @@
 """Run from the project root with streamlit run app.py."""
 from hashlib import sha256
 from io import BytesIO
-from pathlib import Path
+
 
 import streamlit as st
 
-from src.analysis import TopicModels, train_classifier
+from src.quick_demo import load_sample, fit_upload
 from src.conversation import NewsConversation
 from src.data_processing import read_bbc, read_coverage
 from src.language_models import SemanticSearch
@@ -13,43 +13,67 @@ from src.multilingual import LanguageProcessor, compare_coverage
 from src.system import prepare_index, trends
 
 
-@st.cache_resource(show_spinner="Training the BBC model and indexing the demo articles…")
-def load_demo(bbc_bytes):
-    """Fit once per uploaded BBC file. Keep each user's query state separate."""
+@st.cache_resource(show_spinner=False)
+def sample():
+    return load_sample()
+
+
+@st.cache_resource(show_spinner="Preparing translation, entity recognition and sentiment models…")
+def language_tools():
     import nltk
     import spacy
     from nltk.sentiment import SentimentIntensityAnalyzer
-
-    bbc = read_bbc(BytesIO(bbc_bytes))
-    classifier, metrics, _ = train_classifier(bbc)
-    topics = TopicModels().fit(bbc.text)
-    coverage = read_coverage(Path(__file__).parent / "data/raw/coverage.csv")
     nltk.download("vader_lexicon", quiet=True)
-    analysis_tools = (classifier, topics, LanguageProcessor(),
-                      spacy.load("en_core_web_sm"), SentimentIntensityAnalyzer())
-    articles = prepare_index(coverage, *analysis_tools).reset_index(drop=True)
-    return articles, SemanticSearch(articles), metrics, analysis_tools
+    return LanguageProcessor(), spacy.load("en_core_web_sm"), SentimentIntensityAnalyzer()
+
+
+@st.cache_resource(show_spinner="Building the MiniLM semantic index…")
+def semantic_index():
+    return SemanticSearch(sample()[0])
+
+
+def training():
+    with st.spinner("Fitting the uploaded BBC dataset…"):
+        return fit_upload(read_bbc(BytesIO(st.session_state.bbc_file.getvalue())))
 
 
 def main():
     st.set_page_config(page_title="NewsBot 2.0", layout="wide")
     st.title("NewsBot 2.0")
     st.caption("Search and compare English and Spanish coverage of Artemis II.")
-    uploaded = st.file_uploader("BBC News Train.csv", type=["csv"])
-    if uploaded is None:
-        st.info("Upload the labeled BBC training file to start the bundled four-article demo.")
-        return
-    bbc_bytes = uploaded.getvalue()
-    try:
-        articles, search, metrics, analysis_tools = load_demo(bbc_bytes)
-    except (ValueError, OSError, ImportError) as error:
-        st.error(f"Could not load the demo: {error}")
-        return
+    articles, search, metrics = sample()
+    st.caption("Quick demo · Four saved reports with English translations and TF-IDF search. No upload required.")
+    semantic = st.checkbox("Use MiniLM semantic search (downloads a model on first use)")
+    if semantic:
+        try:
+            search = semantic_index()
+        except Exception as error:
+            st.warning(f"MiniLM unavailable. Using TF-IDF instead. {error}")
 
+    uploaded = st.file_uploader("Optional · BBC News Train.csv", type=["csv"], key="bbc_file")
+    data_key = "sample"
+    analysis_tools = None
+    if uploaded is not None:
+        try:
+            digest = sha256(uploaded.getvalue()).hexdigest()
+            if st.session_state.get("trained_key") != digest:
+                st.session_state.fitted = training()
+                st.session_state.trained_key = digest
+            classifier, topics, live_metrics = st.session_state.fitted
+            updated = articles.copy()
+            updated["category"] = classifier.predict(updated.text_en)
+            updated["topic"] = topics.assign(updated.text_en)
+            articles, metrics = updated, live_metrics
+            data_key = digest
+            analysis_tools = (classifier, topics)
+        except Exception as error:
+            st.warning(f"Upload could not be processed. Showing the saved demo. {error}")
+    st.caption("Live BBC holdout · TF-IDF + Naive Bayes, NMF topics" if analysis_tools else
+               "Saved BBC evaluation · Logistic regression, 360 held-out articles")
+    data_key += type(search.encoder).__name__
     first, second = st.columns(2)
     first.metric("BBC holdout accuracy", f"{metrics['test_accuracy']:.2%}")
     second.metric("BBC holdout macro F1", f"{metrics['test_macro_f1']:.2%}")
-    data_key = sha256(bbc_bytes).hexdigest()
     if st.session_state.get("demo_key") != data_key:
         st.session_state.demo_key = data_key
         st.session_state.bot = NewsConversation(articles, search, as_of=articles.published_at.max())
@@ -88,6 +112,9 @@ def main():
         st.line_chart(mood["mean_sentiment"])
         st.bar_chart(topics.rename(columns=str))
     with analyze_tab:
+        if analysis_tools is None:
+            st.info("Upload BBC News Train.csv above to analyze new articles. Search, comparisons and trends work without it.")
+            return
         st.write("Analyze an English or Spanish article, or upload a CSV using the coverage template.")
         mode = st.radio("Input", ["Paste an article", "Upload coverage CSV"], horizontal=True)
         if mode == "Paste an article":
@@ -101,12 +128,12 @@ def main():
                     "url": "", "event_id": "pasted",
                 }
                 try:
-                    analyzed = prepare_index(pd.DataFrame([row]), *analysis_tools).iloc[0]
+                    analyzed = prepare_index(pd.DataFrame([row]), *analysis_tools, *language_tools()).iloc[0]
                     st.write(f"Language: {analyzed.language} · Category: {analyzed.category} · Tone: {analyzed.sentiment}")
                     st.write(search.summarize(analyzed.text_en))
                     if analyzed.entities:
                         st.write("Entities", analyzed.entities)
-                except ValueError as error:
+                except Exception as error:
                     st.info(str(error))
         else:
             coverage_file = st.file_uploader("Dated coverage CSV", type=["csv"], key="batch")
@@ -116,9 +143,9 @@ def main():
                     if len(batch) > 25:
                         st.info("Use up to 25 articles per batch for this demo.")
                     else:
-                        analyzed = prepare_index(batch, *analysis_tools)
+                        analyzed = prepare_index(batch, *analysis_tools, *language_tools())
                         st.dataframe(analyzed[["title", "language", "category", "sentiment", "topic"]], hide_index=True)
-                except ValueError as error:
+                except Exception as error:
                     st.info(str(error))
 
 

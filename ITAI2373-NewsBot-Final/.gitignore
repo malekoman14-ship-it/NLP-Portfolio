@@ -1,0 +1,9 @@
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+data/raw/*.csv
+!data/raw/coverage_template.csv
+!data/raw/coverage.csv
+metrics.json
+classification_report.csv
+newsbot_results.*

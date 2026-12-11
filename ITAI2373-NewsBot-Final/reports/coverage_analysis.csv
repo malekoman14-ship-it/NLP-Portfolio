@@ -1,0 +1,5 @@
+id,title,source,url,language,published_at,category,confidence,sentiment_score,topic
+launch-en,Artemis II launches from Florida,NASA,https://www.nasa.gov/news-release/liftoff-nasa-launches-astronauts-on-historic-artemis-moon-mission/,en,2026-04-01 00:00:00+00:00,entertainment,0.2101106593092757,0.1531,2
+launch-es,Artemis II inicia su viaje lunar,RTVE,https://www.rtve.es/noticias/20260401/lanzamiento-artemis-ii-directo-mision-nasa-hoy-cronica/17006412.shtml,es,2026-04-01 00:00:00+00:00,sport,0.23768764958881863,0.0,0
+return-en,Artemis II crew returns to Earth,NASA,https://www.nasa.gov/news-release/nasa-welcomes-record-setting-artemis-ii-moonfarers-back-to-earth/,en,2026-04-10 00:00:00+00:00,entertainment,0.22886896490709865,0.0,3
+return-es,Artemis II termina con un amerizaje en el Pacífico,RTVE,https://www.rtve.es/noticias/20260410/mision-artemis-ii-luna-10-abril-directo-cronica/17016857.shtml,es,2026-04-10 00:00:00+00:00,entertainment,0.23052509482541553,0.0,3

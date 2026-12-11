@@ -1,0 +1,11 @@
+model,topic,terms
+LDA,0,"said, government, year, new, mr, economy, people, 000"
+LDA,1,"said, game, england, time, year, win, world, play"
+LDA,2,"said, people, new, mobile, technology, music, mr, use"
+LDA,3,"said, film, year, best, new, sales, company, 2004"
+LDA,4,"mr, said, labour, election, blair, party, government, brown"
+NMF,0,"england, game, win, wales, ireland, cup, said, team"
+NMF,1,"mr, labour, election, blair, brown, party, said, government"
+NMF,2,"mobile, people, music, said, phone, technology, broadband, digital"
+NMF,3,"film, best, awards, award, actor, actress, oscar, won"
+NMF,4,"growth, economy, said, sales, economic, year, bank, market"

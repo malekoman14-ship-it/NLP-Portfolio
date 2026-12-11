@@ -7,7 +7,7 @@ import streamlit as st
 
 from src.quick_demo import load_sample, fit_upload
 from src.conversation import NewsConversation
-from src.data_processing import read_bbc, read_coverage
+from src.data_processing import read_article_batch, read_bbc
 from src.language_models import SemanticSearch
 from src.multilingual import LanguageProcessor, compare_coverage
 from src.system import prepare_index, trends
@@ -115,7 +115,7 @@ def main():
         if analysis_tools is None:
             st.info("Upload BBC News Train.csv above to analyze new articles. Search, comparisons and trends work without it.")
             return
-        st.write("Analyze an English or Spanish article, or upload a CSV using the coverage template.")
+        st.write("Analyze an English or Spanish article, or upload a CSV with an article text column.")
         mode = st.radio("Input", ["Paste an article", "Upload coverage CSV"], horizontal=True)
         if mode == "Paste an article":
             article_text = st.text_area("Article text", max_chars=10000)
@@ -136,10 +136,12 @@ def main():
                 except Exception as error:
                     st.info(str(error))
         else:
-            coverage_file = st.file_uploader("Dated coverage CSV", type=["csv"], key="batch")
+            st.caption("Use text, article_text, content, or body for your article text. Other columns are optional.")
+            st.download_button("Download article CSV template", "title,text\n", "article_batch_template.csv", "text/csv")
+            coverage_file = st.file_uploader("Article CSV", type=["csv"], key="batch")
             if st.button("Analyze coverage", disabled=coverage_file is None):
                 try:
-                    batch = read_coverage(BytesIO(coverage_file.getvalue()))
+                    batch = read_article_batch(BytesIO(coverage_file.getvalue()))
                     if len(batch) > 25:
                         st.info("Use up to 25 articles per batch for this demo.")
                     else:

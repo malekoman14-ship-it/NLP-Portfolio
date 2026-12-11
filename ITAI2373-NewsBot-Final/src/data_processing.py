@@ -30,3 +30,32 @@ def read_coverage(path):
         raise ValueError("Coverage requires complete fields and unique article IDs.")
     frame["published_at"] = pd.to_datetime(frame.published_at, utc=True, errors="raise")
     return frame
+
+
+def read_article_batch(path):
+    """Read article text and optional metadata for the web analysis tab."""
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False)
+    frame.columns = [re.sub(r"[\s-]+", "_", name.strip().casefold()) for name in frame.columns]
+    if frame.columns.duplicated().any():
+        raise ValueError("Use unique column names in your CSV.")
+    for column in ("text", "article_text", "articletext", "content", "body", "article"):
+        if column in frame and frame[column].str.strip().ne("").any():
+            frame["text"] = frame[column].str.strip()
+            break
+    else:
+        raise ValueError("Add an article text column named text, article_text, content, or body. A results export contains no article bodies.")
+    if frame["text"].eq("").any():
+        raise ValueError("Every row needs article text. Remove blank rows or fill in the missing text.")
+
+    row_ids = pd.Series([f"article-{i}" for i in range(1, len(frame) + 1)], index=frame.index)
+    for field, default in {
+        "id": row_ids, "title": row_ids.str.replace("article-", "Article ", regex=False),
+        "source": "Uploaded CSV", "url": "", "event_id": row_ids, "published_at": "",
+    }.items():
+        if field in frame:
+            frame[field] = frame[field].str.strip().replace("", pd.NA).fillna(default)
+        else:
+            frame[field] = default
+
+    frame["published_at"] = pd.to_datetime(frame["published_at"], utc=True, format="mixed", errors="coerce")
+    return frame[["id", "title", "text", "published_at", "source", "url", "event_id"]]

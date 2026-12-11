@@ -100,7 +100,8 @@ def main():
             st.dataframe(results[columns], hide_index=True)
             if st.checkbox("Show summaries of the top two results"):
                 st.dataframe(bot.ask("summarize the top two"), hide_index=True)
-            st.download_button("Download CSV", results[columns].to_csv(index=False),
+            export_columns = columns + ["id", "event_id", "text", "language", "category", "topic"]
+            st.download_button("Download CSV", results[export_columns].to_csv(index=False),
                                "newsbot_results.csv", "text/csv")
 
     with compare_tab:
